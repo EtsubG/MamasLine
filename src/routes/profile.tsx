@@ -69,7 +69,7 @@ function Profile() {
           <div className="flex items-center justify-between gap-4"><Label htmlFor="share">{t("shareData")}</Label><Switch id="share" defaultChecked /></div>
         </Card>
         <div className="flex flex-wrap justify-between gap-3">
-          <Button variant="outline" asChild className="rounded-xl"><Link to="/"><LogOut className="size-4" />{t("logout")}</Link></Button>
+          <Button variant="outline" asChild className="rounded-xl"><Link to="/login"><LogOut className="size-4" />{t("logout")}</Link></Button>
           <Button className="rounded-xl">{t("save")}</Button>
         </div>
       </div>

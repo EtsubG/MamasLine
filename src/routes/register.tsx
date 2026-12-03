@@ -26,8 +26,8 @@ function Register() {
   const navigate = useNavigate();
   return (
     <AuthLayout>
-      <h2 className="text-3xl font-bold">{t("register")}</h2>
-      <p className="mt-1 text-muted-foreground">{t("tagline")}</p>
+      <h1 className="text-3xl font-extrabold tracking-[-0.03em]">{t("register")}</h1>
+      <p className="mt-3 leading-7 text-muted-foreground">{t("tagline")}</p>
       <form className="mt-8 space-y-4" onSubmit={(e) => { e.preventDefault(); navigate({ to: "/dashboard" }); }}>
         <div className="space-y-2"><Label htmlFor="name">{t("fullName")}</Label><Input id="name" className="h-11" /></div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -55,7 +55,7 @@ function Register() {
         <Button type="submit" className="h-11 w-full rounded-xl">{t("register")}</Button>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        {t("haveAccount")} <Link to="/" className="font-semibold text-primary">{t("login")}</Link>
+        {t("haveAccount")} <Link to="/login" className="font-semibold text-primary">{t("login")}</Link>
       </p>
     </AuthLayout>
   );
