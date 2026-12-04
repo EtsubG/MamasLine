@@ -1,26 +1,50 @@
-# Web Layout Workshop
+﻿# Mama's Line
 
-build only the frontend the layout only and it is a website
+Mama's Line is a maternal healthcare and antenatal care (ANC) project. This repository contains the frontend application and the workspace for future backend development.
 
-This project was built with [Lovable](https://lovable.dev).
+## Project Structure
 
-**Live app**: https://web-layout-workshop.lovable.app
+MamasLine/
+- frontend/ - Frontend application
+- backend/ - Backend workspace
 
-## Build with Lovable
+## Technologies
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/1119090d-205d-45a7-a6ce-38fd48cd19b8).
+### Frontend
+- React
+- TypeScript
+- TanStack Start
+- TanStack Router
+- Vite
+- Tailwind CSS
+- React Query
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+### Backend
+Backend development has not started yet. The backend directory is included as a placeholder.
 
-## Development
+## Getting Started
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+### Requirements
+- Node.js
+- npm
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+### Install and run the frontend
+
+    cd frontend
+    npm install
+    npm run dev
+
+### Build
+
+    npm run build
+
+### Lint
+
+    npm run lint
+
+## Development Status
+
+- [x] Frontend initialized
+- [x] Frontend configuration separated from Lovable
+- [ ] Backend development
+- [ ] Frontend-backend integration
