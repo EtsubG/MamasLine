@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { Bell, CalendarDays, Home, MapPin, Pill, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
 import { LangSelect, ThemeToggle } from "./top-controls";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { notifications } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 
 const nav: {
   to: "/dashboard" | "/map" | "/notifications" | "/profile";
@@ -19,7 +20,13 @@ const nav: {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const unread = notifications.filter((n) => n.unread).length;
+  // Badge stays in sync with the server (polled + invalidated after mark-read).
+  const { data } = useQuery({
+    queryKey: ["unread"],
+    queryFn: () => api<{ unread: number }>("/api/notifications/unread-count"),
+    refetchInterval: 30000,
+  });
+  const unread = data?.unread ?? 0;
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 border-b bg-card/85 backdrop-blur-md">

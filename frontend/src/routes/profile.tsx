@@ -1,8 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/app/app-shell";
 import { useDarkMode } from "@/components/app/top-controls";
+import { useAuth, RequireAuth } from "@/lib/auth/auth-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { LANGS, useI18n, type Lang } from "@/lib/i18n";
+import { api, type PregnancySummary } from "@/lib/api";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -31,10 +34,14 @@ export const Route = createFileRoute("/profile")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Profile,
+  component: () => (
+    <RequireAuth>
+      <Profile />
+    </RequireAuth>
+  ),
 });
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-3xl border bg-card p-6">
       <h2 className="text-lg font-bold">{title}</h2>
@@ -45,19 +52,58 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 function Profile() {
   const { t, lang, setLang } = useI18n();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const [dark, setDark] = useDarkMode();
+
+  const { data } = useQuery({
+    queryKey: ["summary"],
+    queryFn: () => api<{ pregnancy: PregnancySummary | null }>("/api/pregnancy/summary"),
+  });
+  const p = data?.pregnancy ?? null;
+
+  const [lmp, setLmp] = useState("");
+  const [due, setDue] = useState("");
+  useEffect(() => {
+    if (p) {
+      setLmp(p.lmpDate);
+      setDue(p.dueDate);
+    }
+  }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = useMutation({
+    mutationFn: () =>
+      p
+        ? api("/api/pregnancies/" + p.id, { method: "PATCH", body: { lmpDate: lmp } })
+        : api("/api/pregnancies", { method: "POST", body: { lmpDate: lmp } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["summary"] });
+      qc.invalidateQueries({ queryKey: ["pregnancies"] });
+    },
+  });
+
+  const initials = (user?.name ?? "M")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex items-center gap-4">
           <Avatar className="size-16">
             <AvatarFallback className="bg-hero text-xl font-bold text-primary-foreground">
-              ST
+              {initials}
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-bold">Selam Tesfaye</h1>
-            <p className="text-muted-foreground">{t("mother")} · selam@example.com</p>
+            <h1 className="truncate text-2xl font-bold">{user?.name}</h1>
+            <p className="text-muted-foreground">
+              {user?.role === "health_worker" ? t("worker") : t("mother")} · {user?.email}
+            </p>
           </div>
         </div>
         <Card title={t("settings")}>
@@ -78,41 +124,44 @@ function Profile() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>{t("notifLang")}</Label>
-              <Select defaultValue="am">
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANGS.map((l) => (
-                    <SelectItem key={l.code} value={l.code}>
-                      {l.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>{t("phone")}</Label>
+              <Input value={user?.phone ?? ""} readOnly className="w-full" />
             </div>
           </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="dark">{t("darkMode")}</Label>
             <Switch id="dark" checked={dark} onCheckedChange={setDark} />
           </div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="em">{t("emailAlerts")}</Label>
-            <Switch id="em" defaultChecked />
-          </div>
         </Card>
         <Card title={t("pregnancy")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="lmp">{t("lmp")}</Label>
-              <Input id="lmp" type="date" defaultValue="2026-06-17" />
+              <Input id="lmp" type="date" value={lmp} onChange={(e) => setLmp(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="due">{t("dueDate")}</Label>
-              <Input id="due" type="date" defaultValue="2027-03-24" />
+              <Input id="due" type="date" value={due} readOnly />
             </div>
           </div>
+          {p && (
+            <p className="text-sm text-muted-foreground">
+              {t("week")} {p.week} ·{" "}
+              {p.daysToDue > 0 ? `${p.daysToDue} ${t("daysToDue")}` : "past due"}
+            </p>
+          )}
+          {save.isError && (
+            <p className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+              {save.error instanceof Error ? save.error.message : "Failed"}
+            </p>
+          )}
+          <Button
+            className="rounded-xl"
+            disabled={!lmp || save.isPending}
+            onClick={() => save.mutate()}
+          >
+            {t("save")}
+          </Button>
         </Card>
         <Card title={t("privacy")}>
           <div className="flex items-center justify-between gap-4">
@@ -120,14 +169,18 @@ function Profile() {
             <Switch id="share" defaultChecked />
           </div>
         </Card>
-        <div className="flex flex-wrap justify-between gap-3">
-          <Button variant="outline" asChild className="rounded-xl">
-            <Link to="/login">
-              <LogOut className="size-4" />
-              {t("logout")}
-            </Link>
+        <div className="flex flex-wrap justify-end">
+          <Button
+            variant="outline"
+            className="rounded-xl"
+            onClick={async () => {
+              await logout();
+              navigate({ to: "/login" });
+            }}
+          >
+            <LogOut className="size-4" />
+            {t("logout")}
           </Button>
-          <Button className="rounded-xl">{t("save")}</Button>
         </div>
       </div>
     </AppShell>

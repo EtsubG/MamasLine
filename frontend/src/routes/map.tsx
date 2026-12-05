@@ -1,9 +1,11 @@
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { Building2, Hospital, LocateFixed, Navigation, Phone, Stethoscope } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app/app-shell";
+import { RequireAuth } from "@/lib/auth/auth-context";
 import { useI18n, type TKey } from "@/lib/i18n";
-import { distanceKm, facilities, type FacilityType } from "@/lib/mock-data";
+import { api, distanceKm, type Facility, type FacilityType } from "@/lib/api";
 
 const FacilityMap = lazy(() => import("@/components/app/facility-map"));
 
@@ -21,9 +23,15 @@ export const Route = createFileRoute("/map")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: MapPage,
+  component: () => (
+    <RequireAuth>
+      <MapPage />
+    </RequireAuth>
+  ),
 });
 
+// Honest fallback: if we can't get the user's real position we say so and
+// show facilities around central Addis Ababa.
 const ADDIS: [number, number] = [9.0108, 38.7613];
 const typeIcon: Record<FacilityType, typeof Hospital> = {
   hospital: Hospital,
@@ -33,6 +41,11 @@ const typeIcon: Record<FacilityType, typeof Hospital> = {
 
 function MapPage() {
   const { t } = useI18n();
+  const { data } = useQuery({
+    queryKey: ["facilities"],
+    queryFn: () => api<{ facilities: Facility[] }>("/api/facilities"),
+  });
+
   const [pos, setPos] = useState<[number, number]>(ADDIS);
   const [status, setStatus] = useState<"locating" | "ok" | "denied">("locating");
   const [filter, setFilter] = useState<FacilityType | "all">("all");
@@ -49,21 +62,17 @@ function MapPage() {
         setStatus("ok");
       },
       () => setStatus("denied"),
-      { timeout: 8000 },
+      { timeout: 8000, enableHighAccuracy: true },
     );
   }, []);
 
   const list = useMemo(
     () =>
-      facilities
+      (data?.facilities ?? [])
         .filter((f) => filter === "all" || f.type === filter)
-        .map((f) => {
-          const lat = pos[0] + f.dLat,
-            lng = pos[1] + f.dLng;
-          return { ...f, lat, lng, km: distanceKm(pos[0], pos[1], lat, lng) };
-        })
+        .map((f) => ({ ...f, km: distanceKm(pos[0], pos[1], f.lat, f.lng) }))
         .sort((a, b) => a.km - b.km),
-    [pos, filter],
+    [data, pos, filter],
   );
   const onSelect = useCallback((id: string) => setSelected(id), []);
   const filters: (FacilityType | "all")[] = ["all", "hospital", "clinic", "center"];
@@ -74,12 +83,10 @@ function MapPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">{t("nearbyTitle")}</h1>
-            {status !== "ok" && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                <LocateFixed className="size-4" />
-                {t(status === "locating" ? "locating" : "locDenied")}
-              </p>
-            )}
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <LocateFixed className="size-4" />
+              {t(status === "locating" ? "locating" : "locDenied")}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {filters.map((f) => (

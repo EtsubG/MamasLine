@@ -360,6 +360,23 @@ const dict = {
     om: "Haadholtaaf jaalalaan hojjetame",
   },
   takeNow: { en: "Today", am: "ዛሬ", om: "Har'a" },
+  noPregnancyYet: {
+    en: "Add your pregnancy details to start tracking your week, due date and tips.",
+    am: "የእርግዝና መረጃዎን ይጨምሩ ሳምንትዎን፣ የመውለጃ ቀንዎን እና ምክሮችን ለመከታተል።",
+    om: "Odeeffannoo ulfaa kee dabali; torban, guyyaa da'umsaa fi gorsa hordofuuf.",
+  },
+  addPregnancy: { en: "Add pregnancy", am: "እርግዝና ጨምር", om: "Ulfaa dabali" },
+  lmpLabel: {
+    en: "First day of last period (LMP)",
+    am: "የመጨረሻ የወር አበባ የመጀመሪያ ቀን",
+    om: "Guyyaa jalqabaa laguu dhumaa (LMP)",
+  },
+  orDue: { en: "or due date", am: "ወይም የመውለጃ ቀን", om: "ykn guyyaa da'umsaa" },
+  notes: { en: "Notes (optional)", am: "ማስታወሻ (አማራጭ)", om: "Yaadachoo (filannoo)" },
+  loginFailed: { en: "Login failed", am: "መግባት አልተሳካም", om: "Seentu hin milkoofne" },
+  registerFailed: { en: "Registration failed", am: "��ስምርት አልተሳካም", om: "Galmeessi hin milkoofne" },
+  myPregnancies: { en: "My pregnancies", am: "እርግዝናዎቼ", om: "Ulfota koo" },
+  noVisits: { en: "No upcoming visits yet", am: "ተከታይ ቀጠሮ የለም", om: "Beellama ittaanuu hin jiru" },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type TKey = keyof typeof dict;

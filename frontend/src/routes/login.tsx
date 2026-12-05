@@ -1,9 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Shield, Stethoscope, UserRound } from "lucide-react";
+import { ArrowRight, UserRound } from "lucide-react";
+import { useState } from "react";
 import { AuthLayout } from "@/components/app/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/login")({
@@ -28,9 +30,26 @@ export const Route = createFileRoute("/login")({
 });
 
 function Login() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { login } = useAuth();
   const navigate = useNavigate();
-  const go = () => navigate({ to: "/dashboard" });
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const doLogin = async (e: string, p: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await login(e, p);
+      navigate({ to: "/dashboard" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("loginFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <AuthLayout>
@@ -47,7 +66,7 @@ function Login() {
         className="mt-8 space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          go();
+          void doLogin(email, password);
         }}
       >
         <div className="space-y-2">
@@ -57,6 +76,10 @@ function Login() {
           <Input
             id="email"
             type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
             className="h-12 rounded-xl bg-background px-4"
           />
@@ -68,9 +91,27 @@ function Login() {
             </Label>
             <span className="text-xs font-medium text-muted-foreground">{t("keepPrivate")}</span>
           </div>
-          <Input id="pw" type="password" className="h-12 rounded-xl bg-background px-4" />
+          <Input
+            id="pw"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="h-12 rounded-xl bg-background px-4"
+          />
         </div>
-        <Button type="submit" size="lg" className="h-12 w-full rounded-xl text-base shadow-soft">
+        {error && (
+          <p className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+            {error}
+          </p>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          disabled={busy}
+          className="h-12 w-full rounded-xl text-base shadow-soft"
+        >
           {t("login")}
           <ArrowRight />
         </Button>
@@ -83,26 +124,19 @@ function Login() {
           </p>
           <span className="h-px flex-1 bg-border" />
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {[
-            [UserRound, t("mother")],
-            [Stethoscope, t("worker")],
-            [Shield, t("admin")],
-          ].map(([Icon, label], index) => {
-            const DemoIcon = Icon as typeof Shield;
-            return (
-              <button
-                key={index}
-                type="button"
-                onClick={go}
-                className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-3 text-center text-xs font-semibold transition hover:-translate-y-0.5 hover:border-primary hover:shadow-soft"
-              >
-                <DemoIcon className="size-5 text-primary" />
-                {label as string}
-              </button>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void doLogin("demo@mamasline.et", "demo1234")}
+          className="mt-4 flex w-full flex-col items-center gap-2 rounded-2xl border bg-card p-3 text-center text-xs font-semibold transition hover:-translate-y-0.5 hover:border-primary hover:shadow-soft"
+        >
+          <UserRound className="size-5 text-primary" />
+          {lang === "en"
+            ? "Demo mother (demo@mamasline.et)"
+            : lang === "am"
+              ? "የሙከራ እናት (demo@mamasline.et)"
+              : "Haadha yaalii (demo@mamasline.et)"}
+        </button>
       </div>
       <p className="mt-8 text-center text-sm text-muted-foreground">
         {t("noAccount")}{" "}
