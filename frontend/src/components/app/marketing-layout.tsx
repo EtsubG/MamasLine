@@ -15,7 +15,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
 
   return (
-    <div className="min-h-screen overflow-hidden bg-background">
+    <div className="min-h-screen overflow-x-clip bg-background">
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 py-4 sm:px-8 lg:h-20 lg:flex-nowrap lg:py-0">
           <Link to="/" aria-label="Mama's Line home" className="shrink-0">

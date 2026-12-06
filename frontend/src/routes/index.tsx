@@ -15,7 +15,7 @@ import {
   Sparkles,
   Stethoscope,
 } from "lucide-react";
-import heroImage from "@/assets/mamas-line-hero.png.asset.json";
+
 import { MarketingLayout } from "@/components/app/marketing-layout";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
@@ -120,7 +120,7 @@ function HomePage() {
             <div className="absolute -inset-4 rounded-[2.5rem] bg-primary/5" />
             <div className="relative overflow-hidden rounded-[2rem] border bg-card shadow-lift">
               <img
-                src={heroImage.url}
+               src="/mamas-line-hero.jpg"
                 alt="Mama's Line supporting a mother with pregnancy care on her phone"
                 className="h-auto w-full object-cover"
               />

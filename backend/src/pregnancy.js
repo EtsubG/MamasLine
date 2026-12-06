@@ -58,7 +58,6 @@ export function ancVisits(lmp, now = new Date()) {
     };
   });
 }
-
 export const STANDARD_MEDS = [
   { name: "Iron + Folic acid", dose: "1 tablet", time: "08:00" },
   { name: "Calcium", dose: "500 mg", time: "20:00" },

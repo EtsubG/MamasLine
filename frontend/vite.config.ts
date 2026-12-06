@@ -56,5 +56,10 @@ export default defineConfig({
   server: {
     host: "::",
     port: 8080,
+    // public/ is served statically; watching it crashes on Windows when an
+    // asset (e.g. an image open in another program) is file-locked.
+    watch: {
+      ignored: ["**/public/**"],
+    },
   },
 });

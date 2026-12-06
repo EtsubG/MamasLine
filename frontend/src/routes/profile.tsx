@@ -52,10 +52,18 @@ function Card({ title, children }: { title: ReactNode; children: ReactNode }) {
 
 function Profile() {
   const { t, lang, setLang } = useI18n();
-  const { user, logout } = useAuth();
+  const { user, logout, updateAccount } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [dark, setDark] = useDarkMode();
+
+  const [name, setName] = useState(user?.name ?? "");
+  const [phone, setPhone] = useState(user?.phone ?? "");
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    setName(user?.name ?? "");
+    setPhone(user?.phone ?? "");
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data } = useQuery({
     queryKey: ["summary"],
@@ -71,6 +79,16 @@ function Profile() {
       setDue(p.dueDate);
     }
   }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveAccount = useMutation({
+    mutationFn: () =>
+      updateAccount({
+        name: name.trim(),
+        phone: phone.trim() || null,
+        language: lang,
+      }),
+    onSuccess: () => setSaved(true),
+  });
 
   const save = useMutation({
     mutationFn: () =>
@@ -109,28 +127,64 @@ function Profile() {
         <Card title={t("settings")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>{t("language")}</Label>
-              <Select value={lang} onValueChange={(v) => setLang(v as Lang)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANGS.map((l) => (
-                    <SelectItem key={l.code} value={l.code}>
-                      {l.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="pf-name">{t("fullName")}</Label>
+              <Input
+                id="pf-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSaved(false);
+                }}
+              />
             </div>
             <div className="space-y-2">
-              <Label>{t("phone")}</Label>
-              <Input value={user?.phone ?? ""} readOnly className="w-full" />
+              <Label htmlFor="pf-phone">{t("phone")}</Label>
+              <Input
+                id="pf-phone"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setSaved(false);
+                }}
+                placeholder="+251"
+              />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label>{t("language")}</Label>
+            <Select value={lang} onValueChange={(v) => setLang(v as Lang)}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LANGS.map((l) => (
+                  <SelectItem key={l.code} value={l.code}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="dark">{t("darkMode")}</Label>
             <Switch id="dark" checked={dark} onCheckedChange={setDark} />
+          </div>
+          {saveAccount.isError && (
+            <p className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+              {saveAccount.error instanceof Error ? saveAccount.error.message : "Failed"}
+            </p>
+          )}
+          <div className="flex items-center gap-3">
+            <Button
+              className="rounded-xl"
+              disabled={saveAccount.isPending || (name ?? "").trim().length < 2}
+              onClick={() => saveAccount.mutate()}
+            >
+              {t("save")}
+            </Button>
+            {saved && !saveAccount.isPending && (
+              <span className="text-sm font-medium text-teal">✓</span>
+            )}
           </div>
         </Card>
         <Card title={t("pregnancy")}>

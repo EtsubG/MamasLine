@@ -16,6 +16,11 @@ type AuthCtx = {
     role?: Role;
     language?: string;
   }) => Promise<void>;
+  updateAccount: (input: {
+    name?: string;
+    phone?: string | null;
+    language?: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
 };
 const Ctx = createContext<AuthCtx | null>(null);
@@ -69,6 +74,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             body: { ...rest, ...(phone ? { phone } : {}) },
           });
           persist(res.token, res.user);
+        },
+        updateAccount: async (input) => {
+          const { user } = await api<{ user: User }>("/api/auth/me", {
+            method: "PATCH",
+            body: input,
+          });
+          const stored = getSession();
+          if (stored) {
+            setSession({ ...stored, name: user.name, role: user.role, email: user.email });
+          }
+          setUser(user);
         },
         logout: async () => {
           try {

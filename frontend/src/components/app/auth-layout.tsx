@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Bell, MapPin, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import heroImage from "@/assets/mamas-line-hero.png.asset.json";
+
 import { Logo } from "./logo";
 import { LangSelect, ThemeToggle } from "./top-controls";
 import { useI18n } from "@/lib/i18n";
@@ -43,7 +43,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             </p>
             <div className="mt-8 overflow-hidden rounded-3xl border border-primary-foreground/20 bg-card shadow-lift">
               <img
-                src={heroImage.url}
+                src="/mamas-line-hero.jpg"
                 alt="Mama's Line maternal care illustration"
                 className="w-full"
               />

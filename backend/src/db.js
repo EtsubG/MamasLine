@@ -54,4 +54,16 @@ CREATE TABLE IF NOT EXISTS facilities (
   lng REAL NOT NULL,
   phone TEXT
 );
+
+CREATE TABLE IF NOT EXISTS appointments (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  place TEXT,
+  date TEXT NOT NULL,
+  time TEXT,
+  notes TEXT,
+  cancelled_at TEXT,
+  created_at TEXT NOT NULL
+);
 `);

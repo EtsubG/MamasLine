@@ -15,7 +15,13 @@ import { AddPregnancy } from "@/components/app/add-pregnancy";
 import { Progress } from "@/components/ui/progress";
 import { useAuth, RequireAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n";
-import { api, type PregnancySummary } from "@/lib/api";
+import {
+  api,
+  fmtDay,
+  type Appointment,
+  type PregnancySummary,
+  type SuggestedVisit,
+} from "@/lib/api";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -48,12 +54,20 @@ function Dashboard() {
     queryKey: ["summary"],
     queryFn: () => api<{ pregnancy: PregnancySummary | null }>("/api/pregnancy/summary"),
   });
+  const { data: apptData } = useQuery({
+    queryKey: ["appointments"],
+    queryFn: () =>
+      api<{ appointments: Appointment[]; suggested: SuggestedVisit[] }>("/api/appointments"),
+  });
   const p = data?.pregnancy ?? null;
+  const today = new Date().toISOString().slice(0, 10);
+  const myPlans =
+    (apptData?.appointments ?? []).filter((a) => !a.cancelled && a.date >= today).slice(0, 3) ?? [];
   const tiles = [
-    { icon: CalendarDays, label: t("appointments"), to: "/dashboard" as const },
-    { icon: Pill, label: t("medications"), to: "/dashboard" as const },
+    { icon: CalendarDays, label: t("appointments"), to: "/appointments" as const },
+    { icon: Pill, label: t("medications"), to: "/medications" as const },
     { icon: MapPin, label: t("map"), to: "/map" as const },
-    { icon: Bot, label: t("advisor"), to: "/dashboard" as const },
+    { icon: Bot, label: t("advisor"), to: "/advisor" as const },
   ];
   return (
     <AppShell>
@@ -140,28 +154,52 @@ function Dashboard() {
               <section className="rounded-3xl border bg-card p-6 lg:col-span-2">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold">{t("upcoming")}</h2>
-                  <span className="flex items-center text-sm font-medium text-primary">
+                  <Link
+                    to="/appointments"
+                    className="flex items-center text-sm font-medium text-primary"
+                  >
                     {t("viewAll")}
                     <ChevronRight className="size-4" />
-                  </span>
+                  </Link>
                 </div>
-                {p.upcomingVisits.length === 0 ? (
+                {myPlans.length === 0 && (p?.suggestedVisits ?? []).length === 0 ? (
                   <p className="py-6 text-sm text-muted-foreground">{t("noVisits")}</p>
                 ) : (
                   <ul className="divide-y">
-                    {p.upcomingVisits.map((v) => (
+                    {myPlans.map((a) => (
+                      <li
+                        key={a.id}
+                        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-3"
+                      >
+                        <div className="grid size-14 place-items-center rounded-2xl bg-secondary text-center text-xs font-bold leading-tight text-primary">
+                          {fmtDay(a.date)}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{a.title}</p>
+                          <p className="truncate text-sm text-muted-foreground">
+                            {a.place ?? t("appointmentPlace")}
+                          </p>
+                        </div>
+                        <span className="text-sm font-semibold">{a.time ?? ""}</span>
+                      </li>
+                    ))}
+                    {(p?.suggestedVisits ?? []).map((v) => (
                       <li
                         key={v.isoDate}
                         className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-3"
                       >
-                        <div className="grid size-14 place-items-center rounded-2xl bg-secondary text-center text-xs font-bold leading-tight text-primary">
+                        <div className="grid size-14 place-items-center rounded-2xl bg-secondary/60 text-center text-xs font-bold leading-tight text-primary/80">
                           {v.date}
                         </div>
                         <div className="min-w-0">
                           <p className="truncate font-medium">{v.title}</p>
-                          <p className="truncate text-sm text-muted-foreground">{v.place}</p>
+                          <p className="truncate text-sm text-muted-foreground">
+                            {t("appointmentPlace")}
+                          </p>
                         </div>
-                        <span className="text-sm font-semibold">{v.time}</span>
+                        <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground">
+                          {t("suggestedBadge")}
+                        </span>
                       </li>
                     ))}
                   </ul>

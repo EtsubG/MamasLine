@@ -11,6 +11,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+
 /* ---------- helpers ---------- */
 
 const now = () => new Date().toISOString();
@@ -43,15 +44,17 @@ function pregnancySummary(p) {
   const content = weekContent(s.week);
   const trimesterLabel =
     s.trimester === 1 ? "First trimester" : s.trimester === 2 ? "Second trimester" : s.trimester === 3 ? "Third trimester" : "Past due";
+  // Suggested ANC visits from the WHO schedule — a personal planning guide,
+  // NOT hospital-confirmed appointments.
   const visits = ancVisits(lmp)
     .filter((v) => !v.past)
     .slice(0, 3)
-    .map((v, i) => ({
-      title: `ANC visit ${v.n} (week ${v.week})`,
-      place: FACILITY_SEED[i % FACILITY_SEED.length].name,
+    .map((v) => ({
+      title: `Suggested ANC visit ${v.n} (around week ${v.week})`,
       date: new Date(`${v.date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
-      time: "09:30",
+      time: null,
       isoDate: v.date,
+      suggested: true,
     }));
   return {
     id: p.id,
@@ -66,7 +69,7 @@ function pregnancySummary(p) {
     progress: Math.round(s.progress),
     babySize: `Your baby is about the size of ${content.size}`,
     tip: content.tip,
-    upcomingVisits: visits,
+    suggestedVisits: visits,
     meds: STANDARD_MEDS,
   };
 }
@@ -130,6 +133,29 @@ app.get("/api/auth/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
+app.patch("/api/auth/me", requireAuth, (req, res) => {
+  const { name, phone, language } = req.body ?? {};
+  if (name !== undefined) {
+    if (typeof name !== "string" || name.trim().length < 2)
+      return res.status(400).json({ error: "Name is required (min 2 characters)" });
+    db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name.trim(), req.user.id);
+  }
+  if (phone !== undefined) {
+    if (phone !== null && typeof phone !== "string")
+      return res.status(400).json({ error: "Invalid phone" });
+    db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone || null, req.user.id);
+  }
+  if (language !== undefined) {
+    if (!["en", "am", "om"].includes(language))
+      return res.status(400).json({ error: "Invalid language" });
+    db.prepare("UPDATE users SET language = ? WHERE id = ?").run(language, req.user.id);
+  }
+  const user = db
+    .prepare("SELECT id, name, email, phone, role, language FROM users WHERE id = ?")
+    .get(req.user.id);
+  res.json({ user });
+});
+
 /* ---------- pregnancies (user-owned records) ---------- */
 
 app.get("/api/pregnancies", requireAuth, (req, res) => {
@@ -168,13 +194,13 @@ app.post("/api/pregnancies", requireAuth, (req, res) => {
   const summary = pregnancySummary(p);
 
   // Seed actionable notifications for this pregnancy.
-  const nextVisit = summary.upcomingVisits[0];
+  const nextVisit = summary.suggestedVisits[0];
   if (nextVisit) {
     addNotification(
       req.user.id,
       "anc",
-      `ANC visit — ${nextVisit.date}`,
-      `${nextVisit.title} at ${nextVisit.place}, 09:30. Bring your ANC card.`,
+      `Suggested ANC visit — around ${nextVisit.date}`,
+      `Based on your dates, ANC contact ${nextVisit.isoDate} is suggested. This is a personal plan, not a hospital-confirmed booking. Add it to your appointments when you're ready.`,
     );
   }
   addNotification(req.user.id, "med", "Daily: Iron + Folic acid", "Take 1 tablet after breakfast with water.");
@@ -269,11 +295,187 @@ app.get("/api/notifications/unread-count", requireAuth, (req, res) => {
     .get(req.user.id);
   res.json({ unread: row.c });
 });
+/* ---------- appointments (personal plans, NOT hospital-confirmed bookings) ---------- */
+
+function appointmentRow(row) {
+  return { ...row, cancelled: row.cancelled_at != null };
+}
+
+app.get("/api/appointments", requireAuth, (req, res) => {
+  const rows = db
+    .prepare("SELECT * FROM appointments WHERE user_id = ? ORDER BY date, time LIMIT 200")
+    .all(req.user.id)
+    .map(appointmentRow);
+  const p = activePregnancy(req.user.id);
+  const suggested = p ? pregnancySummary(p).suggestedVisits : [];
+  res.json({ appointments: rows, suggested });
+});
+
+app.post("/api/appointments", requireAuth, (req, res) => {
+  const { title, place, date, time, notes } = req.body ?? {};
+  if (!title || typeof title !== "string" || title.trim().length < 2)
+    return res.status(400).json({ error: "Title is required" });
+  if (!date || !toDateOnly(date)) return res.status(400).json({ error: "A valid date is required" });
+  if (date < fmtDate(new Date()))
+    return res.status(400).json({ error: "Date cannot be in the past" });
+
+  const id = randomUUID();
+  db.prepare(
+    "INSERT INTO appointments (id, user_id, title, place, date, time, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(id, req.user.id, title.trim(), place ?? null, date, time || null, notes ?? null, now());
+
+  addNotification(
+    req.user.id,
+    "anc",
+    `Appointment planned: ${new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`,
+    `${title.trim()}${time ? ` at ${time}` : ""} — your personal plan (not a hospital-confirmed booking).`,
+  );
+
+  const row = db.prepare("SELECT * FROM appointments WHERE id = ?").get(id);
+  res.status(201).json({ appointment: appointmentRow(row) });
+});
+
+app.post("/api/appointments/:id/cancel", requireAuth, (req, res) => {
+  const r = db
+    .prepare(
+      "UPDATE appointments SET cancelled_at = ? WHERE id = ? AND user_id = ? AND cancelled_at IS NULL",
+    )
+    .run(now(), req.params.id, req.user.id);
+  res.json({ ok: r.changes > 0 });
+});
 
 /* ---------- facilities (real coordinates) ---------- */
 
-app.get("/api/facilities", (req, res) => {
-  res.json({ facilities: FACILITY_SEED });
+const facilityCache = new Map();
+
+app.get("/api/facilities/nearby", async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  const radius = 10000; // Search within 10 km
+
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return res.status(400).json({ error: "Valid latitude and longitude are required." });
+  }
+
+  const cacheKey = `${lat.toFixed(3)},${lng.toFixed(3)}`;
+  const cached = facilityCache.get(cacheKey);
+
+  if (cached && Date.now() - cached.time < 5 * 60 * 1000) {
+    return res.json({ facilities: cached.facilities });
+  }
+
+  const query = `
+    [out:json][timeout:25];
+    (
+      node(around:${radius},${lat},${lng})["amenity"~"hospital|clinic|doctors|health_post"];
+      way(around:${radius},${lat},${lng})["amenity"~"hospital|clinic|doctors|health_post"];
+      relation(around:${radius},${lat},${lng})["amenity"~"hospital|clinic|doctors|health_post"];
+
+      node(around:${radius},${lat},${lng})["healthcare"~"hospital|clinic|doctor|centre|health_centre"];
+      way(around:${radius},${lat},${lng})["healthcare"~"hospital|clinic|doctor|centre|health_centre"];
+      relation(around:${radius},${lat},${lng})["healthcare"~"hospital|clinic|doctor|centre|health_centre"];
+    );
+    out center tags;
+  `;
+
+  try {
+   const endpoints = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
+
+let result = null;
+let lastError = null;
+
+for (const endpoint of endpoints) {
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+        "User-Agent": "MamasLine/1.0",
+      },
+      body: new URLSearchParams({ data: query }),
+      signal: AbortSignal.timeout(30000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`${endpoint} returned ${response.status}`);
+    }
+
+    result = await response.json();
+    break;
+  } catch (error) {
+    lastError = error;
+    console.error("Overpass endpoint failed:", endpoint, error.message);
+  }
+}
+
+if (!result) {
+  throw lastError ?? new Error("All OpenStreetMap endpoints failed.");
+}
+
+    const facilities = (result.elements ?? [])
+      .map((element) => {
+        const tags = element.tags ?? {};
+        const latitude = element.lat ?? element.center?.lat;
+        const longitude = element.lon ?? element.center?.lon;
+
+        if (
+          !tags.name ||
+          !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude)
+        ) {
+          return null;
+        }
+
+        const category = tags.amenity ?? tags.healthcare ?? "";
+
+        let type = "clinic";
+
+        if (category === "hospital") {
+          type = "hospital";
+        } else if (
+          ["health_post", "health_centre", "centre"].includes(category)
+        ) {
+          type = "center";
+        }
+
+        return {
+          id: `osm-${element.type}-${element.id}`,
+          name: tags.name,
+          type,
+          lat: latitude,
+          lng: longitude,
+          phone: tags.phone ?? tags["contact:phone"] ?? "",
+        };
+      })
+      .filter(Boolean);
+
+    const uniqueFacilities = [
+      ...new Map(facilities.map((facility) => [facility.id, facility])).values(),
+    ];
+
+    facilityCache.set(cacheKey, {
+      time: Date.now(),
+      facilities: uniqueFacilities,
+    });
+
+    return res.json({ facilities: uniqueFacilities });
+  } catch (error) {
+    console.error("Nearby facilities lookup failed:", error);
+    return res.status(502).json({
+      error: "Nearby facilities are temporarily unavailable. Please try again.",
+    });
+  }
 });
 
 app.get("/api/health", (req, res) => {

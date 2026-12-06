@@ -377,6 +377,50 @@ const dict = {
   registerFailed: { en: "Registration failed", am: "��ስምርት አልተሳካም", om: "Galmeessi hin milkoofne" },
   myPregnancies: { en: "My pregnancies", am: "እርግዝናዎቼ", om: "Ulfota koo" },
   noVisits: { en: "No upcoming visits yet", am: "ተከታይ ቀጠሮ የለም", om: "Beellama ittaanuu hin jiru" },
+  addAppointment: { en: "Add appointment", am: "ቀጠሮ ጨምር", om: "Beellama dabali" },
+  appointmentTitle: {
+    en: "What is it for? (e.g. ANC check-up)",
+    am: "ለምን ነው? (ለምሳሌ የቅድመ ወሊድ ቀጠሮ)",
+    om: "Maaf caalmaa? (fkn qorannoo ANC)",
+  },
+  appointmentPlace: { en: "Place (optional)", am: "ቦታ (አማራጭ)", om: "Bakka (filannoo)" },
+  appointmentDate: { en: "Date", am: "ቀን", om: "Guyyaa" },
+  appointmentTime: { en: "Time", am: "ሰዓት", om: "Sa'aatii" },
+  cancelAppointment: { en: "Cancel", am: "ሰርዝ", om: "Haqu" },
+  cancelledLabel: { en: "Cancelled", am: "ተሰርዟል", om: "Haafame" },
+  noAppointments: {
+    en: "No appointments yet — add your first plan.",
+    am: "ቀጠሮ የለም — የመጀመሪያውን ዕቅድ ይጨምሩ።",
+    om: "Beellama hin jiru — pilaanii jalqabaa dabali.",
+  },
+  suggestedVisits: {
+    en: "Suggested ANC visits",
+    am: "የሚመከሩ የቅድመ ወሊድ ጉብኝቶች",
+    om: "Daawwannaa ANC gorfaman",
+  },
+  suggestedDisclaimer: {
+    en: "These are suggestions from the WHO ANC schedule based on your pregnancy dates — a personal planning guide, not hospital-confirmed appointments.",
+    am: "እነዚህ በእርግዝና ቀናትዎ ላይ በተመሠረቱ የ WHO መርሃ ግብር ሃሳቦች ናቸው — የግል ዕቅድ መመሪያ ብቻ ሲሆኑ ከሆስፒታል የተረጋገጡ ቀጠሮዎች አይደሉም።",
+    om: "Kunneen odeeffannoo ulfaa kee irratti hundee'anii WHO'n gorfaman — pilaanii dhuunfaa qofa, beellama hospitaalaan mirkaneesse miti.",
+  },
+  suggestedBadge: { en: "Suggested", am: "የሚመከር", om: "Gorfame" },
+  yourPlans: { en: "Your appointment plans", am: "የቀጠሮ ዕቅዶችዎ", om: "Pilaanota beellamaa kee" },
+  plansNote: {
+    en: "Appointments here are your personal plans, not hospital-confirmed bookings.",
+    am: "እዚህ ያሉት ቀጠሮዎች የግል ዕቅዶችዎ ናቸው፣ ከሆስፒታል የተረጋገጡ ቦታዎች አይደሉም።",
+    om: "Beellamni asitti argamu pilaanii dhuunfaa kee ti, bakka hospitaalaan mirkaneessame miti.",
+  },
+  comingSoon: { en: "Coming soon", am: "በቅርቡ", om: "Dhiyaana" },
+  comingSoonMed: {
+    en: "Medication reminders are coming soon. For now, keep taking Iron + Folic acid and Calcium as advised.",
+    am: "የመድኃኒት አስታዋሾች በቅርቡ ይመጣሉ። እስከ ዚያ የተመከረውን ብረት + ፎሊክ አሲድና ካልሲየም መውሰድዎን ይቀጥሉ።",
+    om: "Yaadachiisa qorichaa dhiyaana. Yeroo ammaa siddaa + foolik asiidii fi kaalsiyum akka gorfameetti fudhadhu.",
+  },
+  comingSoonAdvisor: {
+    en: "The AI advisor is coming soon to answer your pregnancy questions any time.",
+    am: "AI ምክሩ ስለ እርግዝና ጥያቄዎችዎን በማንኛውም ጊዜ ለመመለስ በቅርቡ ይመጣል።",
+    om: "Gorsa AI dhiyaana; gaaffii ulfaa kee yeroo hunda deebisuuf.",
+  },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type TKey = keyof typeof dict;
