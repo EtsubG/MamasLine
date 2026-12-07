@@ -348,135 +348,76 @@ app.post("/api/appointments/:id/cancel", requireAuth, (req, res) => {
 
 const facilityCache = new Map();
 
-app.get("/api/facilities/nearby", async (req, res) => {
+
+app.get("/api/facilities/nearby", (req, res) => {
   const lat = Number(req.query.lat);
   const lng = Number(req.query.lng);
-  const radius = 10000; // Search within 10 km
 
   if (
     !Number.isFinite(lat) ||
     !Number.isFinite(lng) ||
-    lat < -90 ||
-    lat > 90 ||
-    lng < -180 ||
-    lng > 180
+    lat < -90 || lat > 90 ||
+    lng < -180 || lng > 180
   ) {
-    return res.status(400).json({ error: "Valid latitude and longitude are required." });
+    return res.status(400).json({
+      error: "Valid latitude and longitude are required.",
+    });
   }
 
-  const cacheKey = `${lat.toFixed(3)},${lng.toFixed(3)}`;
-  const cached = facilityCache.get(cacheKey);
+  // Calculate distance between two geographic coordinates.
+  function calculateDistance(lat1, lon1, lat2, lon2) {
+    const toRadians = (degrees) => degrees * Math.PI / 180;
+    const earthRadiusKm = 6371;
 
-  if (cached && Date.now() - cached.time < 5 * 60 * 1000) {
-    return res.json({ facilities: cached.facilities });
+    const dLat = toRadians(lat2 - lat1);
+    const dLng = toRadians(lon2 - lon1);
+
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRadians(lat1)) *
+      Math.cos(toRadians(lat2)) *
+      Math.sin(dLng / 2) ** 2;
+
+    return earthRadiusKm * 2 *
+      Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
-
-  const query = `
-    [out:json][timeout:25];
-    (
-      node(around:${radius},${lat},${lng})["amenity"~"hospital|clinic|doctors|health_post"];
-      way(around:${radius},${lat},${lng})["amenity"~"hospital|clinic|doctors|health_post"];
-      relation(around:${radius},${lat},${lng})["amenity"~"hospital|clinic|doctors|health_post"];
-
-      node(around:${radius},${lat},${lng})["healthcare"~"hospital|clinic|doctor|centre|health_centre"];
-      way(around:${radius},${lat},${lng})["healthcare"~"hospital|clinic|doctor|centre|health_centre"];
-      relation(around:${radius},${lat},${lng})["healthcare"~"hospital|clinic|doctor|centre|health_centre"];
-    );
-    out center tags;
-  `;
 
   try {
-   const endpoints = [
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
-];
+    const facilities = db.prepare(`
+      SELECT id, name, type, lat, lng, phone
+      FROM facilities
+    `).all();
 
-let result = null;
-let lastError = null;
+    const nearbyFacilities = facilities
+      .map((facility) => ({
+        ...facility,
+        phone: facility.phone ?? "",
+        distanceKm: Number(
+          calculateDistance(
+            lat,
+            lng,
+            facility.lat,
+            facility.lng
+          ).toFixed(2)
+        ),
+      }))
+      .filter((facility) => facility.distanceKm <= 30)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
 
-for (const endpoint of endpoints) {
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Accept: "application/json",
-        "User-Agent": "MamasLine/1.0",
-      },
-      body: new URLSearchParams({ data: query }),
-      signal: AbortSignal.timeout(30000),
+    return res.json({
+      facilities: nearbyFacilities,
+      total: nearbyFacilities.length,
+      source: "Mama's Line local facility database",
     });
-
-    if (!response.ok) {
-      throw new Error(`${endpoint} returned ${response.status}`);
-    }
-
-    result = await response.json();
-    break;
   } catch (error) {
-    lastError = error;
-    console.error("Overpass endpoint failed:", endpoint, error.message);
-  }
-}
+    console.error("Local facilities lookup failed:", error);
 
-if (!result) {
-  throw lastError ?? new Error("All OpenStreetMap endpoints failed.");
-}
-
-    const facilities = (result.elements ?? [])
-      .map((element) => {
-        const tags = element.tags ?? {};
-        const latitude = element.lat ?? element.center?.lat;
-        const longitude = element.lon ?? element.center?.lon;
-
-        if (
-          !tags.name ||
-          !Number.isFinite(latitude) ||
-          !Number.isFinite(longitude)
-        ) {
-          return null;
-        }
-
-        const category = tags.amenity ?? tags.healthcare ?? "";
-
-        let type = "clinic";
-
-        if (category === "hospital") {
-          type = "hospital";
-        } else if (
-          ["health_post", "health_centre", "centre"].includes(category)
-        ) {
-          type = "center";
-        }
-
-        return {
-          id: `osm-${element.type}-${element.id}`,
-          name: tags.name,
-          type,
-          lat: latitude,
-          lng: longitude,
-          phone: tags.phone ?? tags["contact:phone"] ?? "",
-        };
-      })
-      .filter(Boolean);
-
-    const uniqueFacilities = [
-      ...new Map(facilities.map((facility) => [facility.id, facility])).values(),
-    ];
-
-    facilityCache.set(cacheKey, {
-      time: Date.now(),
-      facilities: uniqueFacilities,
-    });
-
-    return res.json({ facilities: uniqueFacilities });
-  } catch (error) {
-    console.error("Nearby facilities lookup failed:", error);
-    return res.status(502).json({
-      error: "Nearby facilities are temporarily unavailable. Please try again.",
+    return res.status(500).json({
+      error: "Unable to retrieve nearby facilities.",
     });
   }
 });
+
 
 app.get("/api/health", (req, res) => {
   res.json({ ok: true });

@@ -90,22 +90,23 @@ function MapPage() {
     requestLocation();
   }, [requestLocation]);
 
-  const {
-    data,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: ["nearby-facilities", pos?.[0], pos?.[1]],
-    queryFn: () =>
-      api<{ facilities: Facility[] }>(
-        `/api/facilities/nearby?lat=${pos![0]}&lng=${pos![1]}`,
-      ),
-    enabled: status === "ok" && pos !== null,
-    staleTime: 5 * 60 * 1000,
-  });
-
+const {
+  data,
+  isLoading,
+  isError,
+  error,
+  refetch,
+} = useQuery({
+  queryKey: ["nearby-facilities", pos?.[0], pos?.[1]],
+  queryFn: () =>
+    api<{ facilities: Facility[] }>(
+      `/api/facilities/nearby?lat=${pos![0]}&lng=${pos![1]}`,
+    ),
+  enabled: status === "ok" && pos !== null,
+  staleTime: 5 * 60 * 1000,
+  retry: false,
+  refetchOnWindowFocus: false,
+});
   const list = useMemo(
     () =>
       (data?.facilities ?? [])
