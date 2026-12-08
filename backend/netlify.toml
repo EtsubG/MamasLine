@@ -1,6 +1,6 @@
 
 [build]
-  command = "echo Building Mama's Line API"
+  command = "npm install"
   publish = "public"
 
 [functions]
