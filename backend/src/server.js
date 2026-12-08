@@ -888,8 +888,14 @@ app.use((error, req, res, next) => {
   });
 });
 
-/* ---------- start server ---------- */
+/* ---------- export Express app ---------- */
 
-app.listen(PORT, () => {
-  console.log(`Mama's Line backend listening on http://localhost:${PORT}`);
-});
+export default app;
+
+/* ---------- start local server only ---------- */
+
+if (!process.env.NETLIFY) {
+  app.listen(PORT, () => {
+    console.log(`Mama's Line backend listening on http://localhost:${PORT}`);
+  });
+}
